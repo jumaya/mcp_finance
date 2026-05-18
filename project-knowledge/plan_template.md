@@ -271,6 +271,32 @@ const data = {
   },
   // Tab 3
   honestidad_rendimiento: "Capital $X (tramo Y, perfil Z) → mínimo +N% base 6M. Plan proyecta +M% base.",
+
+  // OBLIGATORIO si la primera composición evaluada NO alcanza el
+  // mínimo del tramo (B19). Documenta las 3+ composiciones probadas.
+  // Cada entrada es una combinación distinta de tickers (no solo
+  // re-pesos del mismo dúo).
+  //
+  // Si la primera composición SÍ alcanza el mínimo del tramo, este
+  // array puede tener solo 1 entrada (la composición elegida) y B19
+  // no aplica.
+  //
+  // Si el universo descubierto tras gate eToro tiene <4 candidatos
+  // operables, el array tiene solo 1 entrada y `honestidad_rendimiento`
+  // lo explica.
+  composiciones_evaluadas: [
+    // {
+    //   composicion_id: "A",                  // letra o número identificador
+    //   tickers: ["SOXL", "BTC"],             // los activos de esta composición
+    //   pesos_pct: [35, 35],                  // pesos sobre total agregado
+    //   base_6m_pct: 21,                      // resultado del calculate_scenarios para esta composición
+    //   alcanza_minimo_tramo: false,          // boolean: ¿llega al mínimo según risk_rules?
+    //   seleccionada: true,                   // boolean: ¿es la que el plan elige al final? Solo 1 puede ser true
+    //   motivo_rechazo: "",                   // solo si seleccionada=false. Ej: "base 6M +14% < +30% mínimo tramo"
+    //   tool_call_calculate_scenarios: "..."  // referencia a la entrada en tool_calls_realizadas
+    // }
+  ],
+
   escenarios_3m: { optimista: { pct: 0, monto: 0, razon: "" }, base: { pct: 0, monto: 0, razon: "" }, pesimista: { pct: 0, monto: 0, razon: "" } },
   escenarios_6m: { optimista: { pct: 0, monto: 0, razon: "" }, base: { pct: 0, monto: 0, razon: "" }, pesimista: { pct: 0, monto: 0, razon: "" } },
   // Tab 4

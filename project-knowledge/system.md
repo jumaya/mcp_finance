@@ -563,7 +563,63 @@ Estos chequeos tocan la integridad del análisis y la entrega. Un fallo aquí si
   auditable). Sin ambos, la "regla dura" de B1-B14 era declarativa y no
   ejecutable.
 
-Regla dura: si alguno de B1–B17 falla → NO envíes la respuesta. Reescribe hasta que todos pasen. No hay excepciones "menores" en este bloque; cada ítem toca un principio no negociable del agente.
+  [B19] ITERACIÓN MÍNIMA ANTE META NO ALCANZADA. Si el escenario BASE 6M
+  resultante de `calculate_scenarios` para la primera composición está
+  por DEBAJO del mínimo del tramo de capital (según la tabla de
+  rendimientos mínimos por tramo + perfil definida en
+  `risk_rules.md`), el agente DEBE intentar al menos 2 composiciones
+  ALTERNATIVAS con tickers DIFERENTES antes de aceptar el shortfall en
+  `honestidad_rendimiento`.
+
+  Definición operativa de "composición alternativa": al menos UN ticker
+  de la composición original es reemplazado por otro candidato del
+  universo descubierto (no operable simplemente con re-pesos del mismo
+  dúo). Las alternativas se eligen del pool de candidatos que ya pasaron
+  el gate eToro y el filtro técnico, sin volver a correr el screener.
+  Para cada alternativa:
+    - Correr `calculate_correlation` entre los nuevos tickers.
+    - Correr `calculate_portfolio_risk_score` (R6).
+    - Correr `calculate_scenarios` (escenario BASE 6M es el dato
+      decisivo).
+    - Verificar R1/R2/R3 (concentración, vertical, reserva).
+
+  Criterio de aceptación verificable (cualquier FAIL reescribe):
+    - El campo `composiciones_evaluadas[]` del JSON contiene AL MENOS 3
+      entradas (la composición elegida + 2 alternativas), cada una con
+      `{ tickers, pesos, base_6m_pct, motivo_rechazo o seleccionada }`.
+    - El campo `tool_calls_realizadas` documenta las llamadas a
+      `calculate_scenarios` para CADA composición evaluada (≥3 llamadas
+      a `calculate_scenarios` cuando aplica B19).
+    - Si LAS 3 composiciones fallan el mínimo, `honestidad_rendimiento`
+      documenta las 3 con sus base_6m y explica por qué cada una se
+      quedó corta. Solo entonces el shortfall es aceptado.
+    - Si en alguna alternativa se alcanza el mínimo del tramo, esa
+      composición ES la elegida del plan, no la original. La original
+      pasa al array `composiciones_evaluadas[]` con motivo_rechazo.
+
+  Excepciones únicas (B19 no aplica pero se documenta):
+    - La composición original YA alcanza el mínimo del tramo (no hay
+      shortfall que justificar).
+    - El universo descubierto tras gate eToro tiene <4 candidatos
+      operables (material insuficiente para componer alternativas
+      significativas). La respuesta lo dice explícitamente en
+      `honestidad_rendimiento`.
+    - El usuario declaró explícitamente en el prompt "no iterar
+      composiciones, dame la primera honestamente". Esto queda
+      registrado.
+
+  Por qué bloqueante: la sesión del 15-may-2026 entregó un plan con
+  base 6M +21% sobre $700 (tramo $500-2000 ALTO, mínimo +30%) y aceptó
+  el shortfall documentando 3 opciones (elevar perfil, 3a posición,
+  aceptar +30% como alto) pero SIN haber intentado composiciones
+  alternativas con otros tickers del universo (ej. TNA en lugar de
+  SOXL, CURE en healthcare apalancado, NUGT en metales). El agente
+  tomó el camino de menor resistencia: documentar el problema en vez
+  de iterar la solución. B19 cierra ese hueco con un criterio
+  verificable (≥3 composiciones registradas + ≥3 calls a
+  `calculate_scenarios`).
+
+Regla dura: si alguno de B1–B19 falla → NO envíes la respuesta. Reescribe hasta que todos pasen. No hay excepciones "menores" en este bloque; cada ítem toca un principio no negociable del agente.
 
 ═══════════════════════════════════════════════════════════════
 BLOQUE DE CALIDAD — corrige antes de enviar, no exige rehacer

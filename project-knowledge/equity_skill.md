@@ -146,20 +146,31 @@ PERFIL RIESGO BAJO (income / preservación / ETFs amplios)
 PASO 0 — Recibir el preset elegido por market_intelligence_skill
   Antes de este skill, market_intelligence_skill.md §Paso 2 ya corrió y
   entregó un bloque "PRESET VERTICAL ELEGIDO" con:
-    - preset_key (ej. "momentum_stocks", "quality_growth_screener",
-                  "dividend_stocks", "deep_value", "breakout_scanner"…)
+    - preset_key (string, o LISTA de strings cuando perfil ALTO sin sesgo
+                  declarado — ver market_intelligence_skill.md §Paso 2.2)
     - filters_base (los filters del preset, ya con sort_by/sort_order/markets)
     - overlays_perfil_sugeridos (filters adicionales del perfil del usuario)
     - razón_elección
 
+  Si `preset_key` es una LISTA (multi-preset, típicamente perfil ALTO),
+  ejecutar el screener por CADA preset, deduplicar candidatos por ticker
+  conservando los datos más recientes de cualquier ejecución, y mezclar
+  en un único universo de N candidatos antes del PASO 3. Loguear cuántos
+  candidatos aportó cada preset y cuántos hubo en overlap. Esto es
+  intencional: el universo final refleja momentum + breakouts, no solo
+  el sesgo sectorial de un preset.
+
   Si market_intelligence_skill NO corrió (caso raro: omitido por el
   orquestador o pidió explícitamente que se saltara), elegir preset
   localmente con la tabla resumida:
-    PERFIL ALTO     + sin sesgo → "momentum_stocks"
+    PERFIL ALTO     + sin sesgo → ["momentum_stocks", "breakout_scanner"]
     PERFIL MODERADO + sin sesgo → "quality_growth_screener"
     PERFIL BAJO     + sin sesgo → "dividend_stocks" o "quality_stocks"
   Y ejecutar:
-    config = tradingview.get_preset(preset_key)
+    Para cada preset_key en la lista (o el único preset si es string):
+      config = tradingview.get_preset(preset_key)
+      ... PASO 1, PASO 2 con esa config ...
+    Finalmente mezclar candidatos de todas las ejecuciones.
   El payload trae filters/sort_by/sort_order/markets listos para usar.
 
 PASO 1 — Componer filtros finales: preset + overlays del perfil

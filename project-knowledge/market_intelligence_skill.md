@@ -106,14 +106,29 @@ SI sesgo declarado:
   "earnings" / "buenos resultados"                → "earnings_momentum"
 
 SI no hay sesgo declarado, usar perfil + objetivo:
-  PERFIL ALTO + objetivo crecimiento     → "momentum_stocks"
-  PERFIL ALTO + objetivo mixto           → "growth_stocks"
+  PERFIL ALTO + objetivo crecimiento     → ["momentum_stocks", "breakout_scanner"]
+  PERFIL ALTO + objetivo mixto           → ["growth_stocks", "breakout_scanner"]
   PERFIL MODERADO + objetivo crecimiento → "quality_growth_screener"
   PERFIL MODERADO + objetivo mixto       → "garp"
   PERFIL MODERADO + ingresos pasivos     → "dividend_growth"
   PERFIL BAJO + ingresos pasivos         → "dividend_stocks"
   PERFIL BAJO + objetivo crecimiento     → "quality_stocks"
   PERFIL BAJO + objetivo mixto           → "quality_stocks"
+
+Nota crítica sobre PERFIL ALTO sin sesgo declarado:
+El preset `momentum_stocks` de TradingView tiene un sesgo sectorial implícito
+hacia tech/semis/AI (es el sesgo del mercado actual, donde el momentum vive
+mayoritariamente en esos sectores). Para evitar que ese sesgo del preset
+externo se convierta en un sesgo del agente, en perfil ALTO sin sesgo
+declarado se ejecutan DOS presets en paralelo:
+  · El preset primario (`momentum_stocks` o `growth_stocks`) — captura
+    tendencias establecidas.
+  · `breakout_scanner` como preset complementario — captura rupturas
+    técnicas en CUALQUIER sector, incluidos biotech, defensa, materials,
+    financials, energy, healthcare, consumer. Es sector-agnostic por
+    diseño (filtra por estructura de precio, no por industria).
+Los resultados se DEDUPLICAN por ticker y se mezclan en un único universo
+de candidatos antes del gate eToro.
 ```
 
 Si la tabla no cubre una combinación específica, el default es el preset
@@ -121,7 +136,7 @@ Si la tabla no cubre una combinación específica, el default es el preset
 
 ```
 Default por perfil (fallback de la tabla):
-  ALTO     → "momentum_stocks"
+  ALTO     → ["momentum_stocks", "breakout_scanner"]   ← multi-preset, ver nota arriba
   MODERADO → "quality_growth_screener"
   BAJO     → "quality_stocks"
 ```
