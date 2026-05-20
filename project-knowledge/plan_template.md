@@ -1,14 +1,205 @@
-Template del plan de inversión — v7.0 (entrega como artifact JSX)
+Template del plan de inversión — v7.1 (entrega DEFAULT como archivo Markdown, opt-in a JSX)
 
-CAMBIO MAYOR vs v6.2: el plan ya NO se entrega como texto/markdown en chat. Se entrega
-SIEMPRE como un **artifact JSX** (componente React con tabs interactivos), creado con
-la herramienta de creación de artifacts de Claude. El chat solo lleva una línea breve
-introduciendo el artifact ("Aquí está tu plan — abre las pestañas para revisar cada
-sección"). Todo el contenido del plan (análisis, posiciones, cronograma, escenarios,
-riesgo, BASELINE) vive dentro del artifact.
+CAMBIO vs v7.0: el formato default del entregable ahora es **archivo Markdown estructurado**
+(`.md`), no artifact JSX. El JSX queda disponible como opt-in cuando el usuario lo declara
+explícito en su prompt. Razón: JSX consume 3-4x más tokens que markdown para presentar la
+misma información, y las tabs interactivas no aportan valor proporcional en sesiones de
+1-2 posiciones con capital chico.
 
-Esto NO cambia ningún chequeo de fondo (B1–B13 siguen aplicando, todos los datos
-siguen viniendo de tools reales, nunca inventados). Solo cambia el medio de entrega.
+Esto NO cambia ningún chequeo de fondo (B1–B20 siguen aplicando con la misma fuerza). Los
+datos siguen viniendo de tools reales, nunca inventados. B15/B17/B18 enforce trazabilidad
+igual en markdown que en JSX. Solo cambia el medio de presentación.
+
+═══════════════════════════════════════════════════════════════════════════════
+FORMATO MARKDOWN (DEFAULT) — estructura del archivo `.md`
+═══════════════════════════════════════════════════════════════════════════════
+
+Estructura obligatoria del archivo `plan_inversion_YYYYMMDD.md`:
+
+```markdown
+# Plan de Inversión — [Fecha] — Capital $[X]
+
+> Generado: [DD-MM-AAAA] · Horizonte: [X-YM] · Perfil: [ALTO/MOD/BAJO]
+
+---
+
+## 📊 Plan
+
+### Decisión
+| Item | Valor |
+|---|---|
+| Ticker elegido | [TICKER] |
+| Nombre | [Razón social] |
+| Sector / Vertical | [Sector] / [vertical: equity, crypto, etc.] |
+| Venue | eToro |
+| Capital asignado | $[X.XX] ([Y.Y%] del total) |
+| Precio entrada | $[X.XX] (limit / market) |
+| Stop Loss técnico | $[X.XX] (-[Y.Y%]) |
+| Stop Loss hard | $[X.XX] (-[Y.Y%]) |
+| Take Profit | $[X.XX] (+[Y.Y%]) |
+| R:R técnico | [X.XX] |
+| Risk Score (tool) | [X.X] / 10 — desglose: vol [X.X], drawdown [X.X], liquidez [X.X], leverage [X.X] |
+
+### Tesis
+[2-4 párrafos en prosa: catalizador, asimetría detectada, por qué este setup,
+contexto macro relevante]
+
+### Justificación contra alternativas
+- **vs candidatos del screener:** [1-2 frases por qué este superó a los top-N
+  del screener multi-preset]
+- **vs lista de referencia del usuario:** [si aplica, 1-2 frases por candidato
+  re-evaluado HOY y rechazado]
+- **vs sectores preferidos** (si la elección está fuera de ellos): [justificación]
+
+### Posiciones existentes (tratamiento PASIVO por default, ver Fase 2.1)
+| Ticker | Valor USD | Peso % | PnL % | Tratamiento | Nota |
+|---|---|---|---|---|---|
+| [ticker] | [X] | [Y] | [Z] | pasivo | [nota_breve opcional] |
+
+---
+
+## 📅 Cronograma
+
+### Hoy (Día 0)
+- [Acción 1: ej. depositar $X vía tarjeta]
+- [Acción 2: ej. abrir limit order en VIAV a $49.28]
+- [Acción 3: configurar SL hard en eToro]
+
+### Próximos 30 días
+[bullets con eventos a monitorear: earnings, datos macro, niveles técnicos clave]
+
+### Revisiones programadas
+- Día 10 ([Fecha]): primera revisión con compare_portfolio_to_baseline
+- Día 20 ([Fecha]): segunda revisión
+- Día 30 ([Fecha]): chequeo de tesis
+
+### Exit triggers activos
+- VIX cierre diario > 28
+- SPY pierde SMA50 con cierre diario debajo
+- Ticker rompe soporte técnico con volumen > 2x promedio
+- Earnings miss o guidance negativo material
+- Cambio macro material
+
+---
+
+## 📈 Escenarios
+
+### Escenarios [3M / 6M] — desde calculate_scenarios
+| Escenario | % | Monto USD | Probabilidad | Drivers |
+|---|---|---|---|---|
+| Optimista | +[X]% | $[Y] | [Z%] | [1 línea: catalizador positivo] |
+| Base | +[X]% | $[Y] | [Z%] | [1 línea: tesis se materializa con velocidad media] |
+| Pesimista | -[X]% | $[Y] | [Z%] | [1 línea: tesis no se materializa] |
+
+### Análisis de cumplimiento del mínimo del tramo
+Capital $[X] en tramo $[Y]-$[Z], perfil [ALTO/MOD/BAJO] → mínimo +[N]% base [3M/6M].
+Plan proyecta +[M]% base. **[CUMPLE ✅ / NO CUMPLE ❌]**.
+
+[Si NO cumple, sección obligatoria con composiciones_evaluadas[]:]
+
+### Composiciones evaluadas (B19)
+| Composición | Tickers | Base % | Cumple mínimo | Seleccionada | Motivo |
+|---|---|---|---|---|---|
+| A | [t1, t2] | [X]% | [Y/N] | [Y/N] | [motivo_rechazo si aplica] |
+| B | [t1, t2] | [X]% | [Y/N] | [Y/N] | [motivo] |
+| C | [t1, t2] | [X]% | [Y/N] | [Y/N] | [motivo] |
+
+### Stress test (calculate_portfolio_risk_score + stress_test_portfolio)
+| Escenario | Pérdida estimada | % portfolio | Comentario |
+|---|---|---|---|
+| Moderado (-20% mercado) | -$[X] | -[Y]% | [1 línea] |
+| Severo (-40% mercado) | -$[X] | -[Y]% | [1 línea] |
+
+---
+
+## ⚠️ Riesgo
+
+### Validaciones del sistema (checks bloqueantes B1-B20)
+- [B0] Portfolio consultado: ✅ / ❌ + nota
+- [B1] Gate eToro: ✅ / ❌
+- [B3] R:R técnico ≥ 1.5: ✅ / ❌ (valor: [X.XX])
+- [B15] Risk score con decimales y componentes: ✅ / ❌
+- [B17] Fundamentales por posición (equity): ✅ / ❌
+- [B19] Iteración mínima si meta no alcanzada: aplicó / no aplicó
+- [B20] Multi-preset para ALTO sin sesgo: ✅ / ❌ (presets: [lista])
+
+### Event Risk Overlay (R7)
+| Tipo evento | Puntos | Evidencia |
+|---|---|---|
+| [tipo] | [+/-X.X] | [evidencia: fechas, fuente] |
+| **TOTAL overlay** | [+/-X.X] | risk_score_real = saturate(risk_score + overlay) = [Y.Y] |
+
+### Correlaciones (calculate_correlation)
+[Si hay >1 posición nueva, tabla. Si solo 1, omitir.]
+
+### Honestidad y limitaciones
+[Si algún número es heurístico por tools no disponibles, decirlo aquí.
+Si el agente decidió por encima de R:R 1.5 con justificación, dejarla.
+Si hay assumptions críticas (ej. earnings desconocidos), listarlas.]
+
+---
+
+## BASELINE (copia este JSON para tracking en próxima sesión)
+
+\`\`\`json
+{
+  "fecha_plan": "DD-MM-AAAA",
+  "user_profile": { "perfil": "ALTO", "capital_inicial": 100, "horizonte_meses": 3 },
+  "positions": [
+    {
+      "ticker": "VIAV",
+      "venue": "eToro",
+      "entry_price": 49.28,
+      "sl_hard": 41.92,
+      "tp": 68.99,
+      "rr": 2.68,
+      "weight_target_pct": 100,
+      "thesis_key": "Pullback fresco desde 52w high",
+      "exit_triggers": ["VIX>28", "SPY<SMA50", "earnings_miss"]
+    }
+  ],
+  "scenarios_3m": {
+    "optimista_pct": 25,
+    "base_pct": 12,
+    "pesimista_pct": -16
+  },
+  "next_review": "DD-MM-AAAA"
+}
+\`\`\`
+
+---
+
+*Para hacer seguimiento de este plan, abre una nueva sesión y pega el BASELINE
+con la frase "revisa mi portafolio".*
+```
+
+═══════════════════════════════════════════════════════════════════════════════
+FORMATO JSX (OPT-IN explícito por el usuario)
+═══════════════════════════════════════════════════════════════════════════════
+
+El formato JSX completo descrito en el resto de este archivo SIGUE VIGENTE como
+opción cuando el usuario lo declara explícito en su prompt con frases como
+"entregable JSX", "artifact React con tabs", "formato JSX con pestañas
+interactivas" o equivalente.
+
+Cuándo usar JSX (recomendado):
+  · Planes con 3+ posiciones nuevas donde la navegación entre tabs ahorra scroll
+  · Sesiones de tracking complejas con comparación lado a lado
+  · Cuando el usuario lo pide explícito
+  · Cuando el contexto disponible es amplio (sesión nueva sin acumulación previa)
+
+Cuándo evitar JSX (default markdown gana):
+  · Capital chico ($100-500) con 1-2 posiciones
+  · Sesiones donde se sospecha saturación de contexto
+  · Usuario que solo lee el plan una vez y guarda BASELINE
+
+El resto del archivo describe el formato JSX completo (data shape, esqueleto
+React, validaciones específicas de JSX). Mantiene compatibilidad total con
+[B14] cuando aplica el opt-in.
+
+═══════════════════════════════════════════════════════════════════════════════
+DATOS COMUNES A AMBOS FORMATOS (markdown y JSX)
+═══════════════════════════════════════════════════════════════════════════════
 
 
 Rendimiento mínimo por perfil Y capital (escenario BASE, 6 meses)

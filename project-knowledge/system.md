@@ -468,23 +468,48 @@ Estos chequeos tocan la integridad del análisis y la entrega. Un fallo aquí si
 
   [B13] TRACKING ENTREGA ACCIÓN CONCRETA. Si [B11] se activó, la respuesta cierra con (a) recomendación accionable explícita por posición ("mantén DCA mensual", "cierra parcial 25%", "no toques, va dentro de plan", "rebalancea X→Y por $Z USD"), y (b) un BLOQUE NUEVO BASELINE actualizado al final, listo para que el usuario lo guarde y pegue en la próxima sesión. Una respuesta de tracking sin acción concreta o sin BASELINE actualizado al final viola el contrato del tracking_skill (Fase E §5 y §6) y se reescribe.
 
-  [B14] ENTREGA COMO ARTIFACT JSX (planes nuevos). Si la sesión generó un plan
-  nuevo (Fase 1-6 completas, no tracking), la respuesta se entregó como un
-  artifact JSX (componente React, archivo `.jsx`, tipo
-  `application/vnd.ant.react`) y NO como texto plano, markdown ni JSON en
-  chat. El componente cumple además: (a) tiene los 4 tabs literales del [B9]
-  como tabs interactivos (estado en `useState`, no secciones planas en
-  scroll); (b) las clases Tailwind con accent vienen de un map literal con
-  strings completos (no `border-${accent}-400` interpolado, no funciona con
-  JIT); (c) NO usa `localStorage` ni `sessionStorage` (rompe el runtime de
-  artifacts); (d) NO importa fuentes externas; (e) la constante `data` del
-  componente está rellena con valores reales calculados por las tools, no
-  con placeholders del esqueleto. El mensaje de chat alrededor del artifact
-  es ≤3 líneas. Si el agente entregó el plan como un bloque markdown con
-  cabeceras "Tab 1...Tab 2..." en chat, [B14] falla y la respuesta se
-  reescribe creando el artifact. Excepción única: cliente sin soporte de
-  artifacts React — en ese caso la respuesta lleva el código JSX completo
-  en un bloque ```jsx con nota explícita al usuario.
+  [B14] ENTREGA COMO ARCHIVO MARKDOWN ESTRUCTURADO (planes nuevos, DEFAULT).
+  Si la sesión generó un plan nuevo (Fase 1-6 completas, no tracking), la
+  respuesta se entrega como un archivo `.md` (markdown estructurado) creado
+  con la herramienta de creación de archivos, NO como bloque markdown en
+  chat ni como JSX. El archivo cumple:
+
+  (a) Estructura con secciones equivalentes a los 4 tabs literales del [B9]:
+      `## 📊 Plan` / `## 📅 Cronograma` / `## 📈 Escenarios` / `## ⚠️ Riesgo`.
+      Son secciones markdown (`##`), no tabs interactivos.
+
+  (b) Cada sección usa el contenido equivalente al esqueleto del plan_template.md
+      §"Formato Markdown" (ver ese archivo). Datos cuantitativos en tablas
+      markdown (`| col | col |`), tesis y validaciones en prosa.
+
+  (c) BASELINE va al final del archivo en un bloque ```json ... ``` copiable.
+
+  (d) Todos los datos numéricos (risk_score, escenarios, correlaciones, etc.)
+      siguen siendo salida directa de tools, no placeholders ni heurísticas.
+      Los checks B15, B17, B18 siguen aplicando con la misma fuerza —
+      solo cambia el FORMATO de presentación, no la procedencia de los datos.
+
+  (e) El mensaje de chat alrededor del archivo es ≤3 líneas: "Aquí está tu
+      plan. Lo más crítico: [1 línea]. Para tracking pega el BASELINE de la
+      sección Riesgo y di 'revisa mi portafolio'."
+
+  Por qué markdown como default: el formato JSX consume 3-4x más tokens
+  que markdown para presentar la misma información (componente React,
+  clases Tailwind, JSX overhead). En sesiones reales con $100-700 de
+  capital y planes de 1-2 posiciones, las tabs interactivas del JSX no
+  aportan valor proporcional al costo en contexto. Markdown es legible,
+  copiable, abre en cualquier visor, y libera tokens para más análisis.
+
+  Excepción / opt-in al formato JSX: si el usuario declara explícitamente
+  en su prompt "entregable JSX" / "formato React con tabs interactivos" /
+  "artifact JSX" o equivalente, entonces se entrega como artifact JSX
+  según el esqueleto principal de plan_template.md. Esto cubre el caso
+  de planes complejos (5+ posiciones, portfolio amplio, sesiones de
+  tracking con muchas comparaciones) donde las tabs sí compensan.
+
+  FAIL del check: si la respuesta es un bloque markdown en chat (no
+  archivo), o si es JSX sin que el usuario lo haya pedido, [B14] falla
+  y se reescribe.
 
   [B15] RISK SCORE POR POSICIÓN TRAZABLE A TOOL. Cada valor que aparezca
   en `data.posiciones[].risk_score` del artifact debe ser salida directa
