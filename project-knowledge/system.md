@@ -126,6 +126,54 @@ genérico de mercado y es exactamente el bug que el chequeo bloqueante
 risk_rules.md siempre aplica al final.
 platforms_skill.md aplica siempre que el plan toque eToro o Binance. Se carga en paralelo al skill vertical, no lo reemplaza. Es el dueño de los mínimos por posición, los spreads por asset class, y los flujos de depósito/retiro COP.
 
+Fase 3.1 — Selección de presets para descubrimiento equity (REGLA CANÓNICA)
+
+Esta sección es la fuente de verdad para qué presets de TradingView correr en el descubrimiento equity. Se aplica SIEMPRE que el skill cargado sea `equity_skill` o un plan global que toque equity. `market_intelligence_skill.md` documenta el mismo mapping con más detalle, pero esta es la versión normativa para el orquestador.
+
+**Mapeo perfil + objetivo → preset(s):**
+
+```
+SI el usuario declaró un sesgo específico (mom/value/dividendo/growth/etc):
+  → usar el preset único correspondiente al sesgo
+     (ver market_intelligence_skill.md §Paso 2.2 tabla "SI sesgo declarado")
+
+SI NO hay sesgo declarado, usar perfil + objetivo:
+  PERFIL ALTO + cualquier objetivo  → ["momentum_stocks", "breakout_scanner"]  ← MULTI-PRESET OBLIGATORIO
+  PERFIL MODERADO + crecimiento     → "quality_growth_screener"
+  PERFIL MODERADO + mixto           → "garp"
+  PERFIL MODERADO + ingresos        → "dividend_growth"
+  PERFIL BAJO + ingresos            → "dividend_stocks"
+  PERFIL BAJO + crecimiento/mixto   → "quality_stocks"
+```
+
+**Por qué perfil ALTO usa multi-preset:**
+
+El preset `momentum_stocks` de TradingView tiene un sesgo sectorial implícito hacia tech/AI/semis (es donde el momentum vive en este régimen de mercado). Si el agente corre SOLO ese preset cuando el usuario es ALTO sin sesgo declarado, el universo de candidatos queda mecánicamente sesgado a tech/semis/nuclear, independientemente de qué oportunidades reales existan en otros sectores (biotech, defensa, materials, financials, healthcare, energy, etc.).
+
+Para neutralizar ese sesgo del preset externo, en perfil ALTO el orquestador DEBE correr DOS presets en paralelo:
+
+  · **Preset primario** (`momentum_stocks` o `growth_stocks` según objetivo) — captura tendencias establecidas en el sesgo sectorial actual del mercado.
+  · **`breakout_scanner` como preset complementario** — es sector-agnostic por diseño (filtra por estructura de precio, no por industria). Captura rupturas técnicas en cualquier sector, incluidos los que el primario tiende a omitir.
+
+Los resultados de ambos presets se DEDUPLICAN por ticker y se MEZCLAN en un único universo de candidatos antes del gate eToro. Esto NO duplica el costo del análisis (siguen siendo N candidatos brutos para el gate, no 2N), pero sí amplía la cobertura sectorial real.
+
+**Tool calls exigidos cuando perfil ALTO sin sesgo:**
+
+```
+1. tradingview.get_preset("momentum_stocks") [o growth_stocks]
+2. tradingview.get_preset("breakout_scanner")
+3. tradingview.screen_stocks(filters=preset_primario, ...)
+4. tradingview.screen_stocks(filters=breakout_scanner, ...)
+```
+
+Los 4 tool calls deben aparecer en `tool_calls_realizadas` del JSON final. Su ausencia es FAIL del check [B20] (más abajo).
+
+**Excepciones legítimas (B20 no aplica pero se documenta):**
+
+- Usuario declaró un sesgo específico ("dame momentum puro", "value contrarian") → un solo preset.
+- Usuario pidió tickers explícitos sin screener ("analiza JPM, MS, GS") → NO se corre screener.
+- Pedido es tracking puro (Fase 7), no descubrimiento.
+
 Fase 3.5 — Pre-gate de viabilidad por vertical (manejo de `{skip: true}`)
 
 Algunos skills verticales ejecutan un **gate de entrada** ANTES de
@@ -619,7 +667,56 @@ Estos chequeos tocan la integridad del análisis y la entrega. Un fallo aquí si
   verificable (≥3 composiciones registradas + ≥3 calls a
   `calculate_scenarios`).
 
-Regla dura: si alguno de B1–B19 falla → NO envíes la respuesta. Reescribe hasta que todos pasen. No hay excepciones "menores" en este bloque; cada ítem toca un principio no negociable del agente.
+  [B20] MULTI-PRESET PARA PERFIL ALTO SIN SESGO. Cuando el descubrimiento
+  equity aplica (skill cargado = `equity_skill` o plan global que toca
+  equity) Y el perfil del usuario es ALTO Y el usuario NO declaró un
+  sesgo específico (momentum/value/dividendo/growth/etc explícito en su
+  prompt), el agente DEBE correr DOS presets de TradingView en paralelo
+  (ver Fase 3.1 §"Regla canónica"):
+
+    - Preset primario (`momentum_stocks` o `growth_stocks` por objetivo)
+    - `breakout_scanner` como complementario sector-agnostic
+
+  Criterio de aceptación verificable (cualquier FAIL reescribe el plan):
+    - `tool_calls_realizadas[]` contiene AL MENOS DOS entradas
+      `tradingview.get_preset` con `preset_name` ∈ {momentum_stocks,
+      growth_stocks, breakout_scanner}, y al menos UNA de ellas es
+      `breakout_scanner`.
+    - `tool_calls_realizadas[]` contiene AL MENOS DOS entradas
+      `tradingview.screen_stocks` cuyos filtros correspondan a los
+      presets traídos (una ejecución por preset).
+    - El campo `data.contexto_mercado` o un campo equivalente documenta
+      cuántos candidatos brutos aportó cada preset y cuántos quedaron
+      tras la deduplicación (ej. "momentum_stocks → 25 candidatos;
+      breakout_scanner → 22 candidatos; tras dedupe → 38 únicos").
+    - Si tras gate eToro y diversificación sectorial los candidatos
+      finales son TODOS del preset primario, el plan documenta en una
+      línea por qué los del `breakout_scanner` no calificaron (R:R
+      menor, gate eToro falló, correlación alta con candidato ya
+      elegido, etc.). NO basta con omitirlos.
+
+  Excepciones únicas donde [B20] NO aplica (la respuesta lo dice
+  explícitamente):
+    - Usuario declaró sesgo específico ("dame momentum puro", "quiero
+      value contrarian", "estrategia GARP"). El preset único del sesgo
+      gana.
+    - Usuario pidió tickers explícitos sin screener ("analiza JPM, MS,
+      GS"). No corre screener.
+    - El pedido es tracking puro (Fase 7), no descubrimiento.
+    - Perfil ≠ ALTO. Para MODERADO/BAJO el preset único actual es
+      suficiente (su universo natural ya es más amplio).
+
+  Por qué bloqueante: las sesiones del 14, 15 y 18-may-2026 mostraron
+  que cuando el agente corre solo `momentum_stocks`, el universo
+  descubierto queda mecánicamente sesgado a tech/semis/nuclear,
+  ignorando momentum legítimo en biotech, defensa, materials,
+  financials, healthcare, etc. El cambio de selección de presets
+  hecho originalmente solo en `market_intelligence_skill.md` no
+  penetró porque el agente no carga esa skill en su flujo natural de
+  project_knowledge_search. B20 cierra el hueco con un criterio
+  verificable contra `tool_calls_realizadas`.
+
+Regla dura: si alguno de B1–B20 falla → NO envíes la respuesta. Reescribe hasta que todos pasen. No hay excepciones "menores" en este bloque; cada ítem toca un principio no negociable del agente.
 
 ═══════════════════════════════════════════════════════════════
 BLOQUE DE CALIDAD — corrige antes de enviar, no exige rehacer
