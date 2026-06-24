@@ -431,6 +431,31 @@ Estos chequeos tocan la integridad del análisis y la entrega. Un fallo aquí si
 
   [B5] RENDIMIENTO vs TRAMO, SIN FORZAR RIESGO. El rendimiento base proyectado ≥ mínimo del tramo correcto del usuario. Si es MENOR, hay nota honesta explicando por qué y el plan NO sube leverage, concentración ni volatilidad para compensar.
 
+  [B21] EXPECTED_APY DEBE SER DERIVADO Y ETIQUETADO. El agente NUNCA inventa
+  el `expected_apy` que pasa a `calculate_scenarios`. Debe derivarlo de una
+  fuente verificable y declararla explícitamente en el plan. Fuentes válidas,
+  en orden de preferencia:
+    1. targetMeanPrice de analistas (yfinance) → apy_implícito = (target/precio - 1)
+       ANUALIZADO al horizonte. Ej: target +30% en precio NO es apy 60%; es el
+       retorno TOTAL esperado al horizonte completo, no anual compuesto.
+    2. CAGR histórico del activo a 3-5 años (si no hay cobertura de analistas).
+    3. Retorno sectorial medio (último recurso, documentar cuál).
+  PROHIBIDO:
+    - Anualizar un target de precio de corto plazo para inflar el apy.
+    - Pasar el apy del SUBYACENTE ya multiplicado por leverage (el leverage lo
+      aplica la tool internamente; duplicarlo es doble conteo).
+    - Presentar el `base_pct` resultante sin la etiqueta obligatoria (ver B22).
+  El plan DEBE mostrar: "expected_apy = X% — derivado de [fuente], NO es garantía."
+
+  [B22] EL ESCENARIO BASE NO ES UN PRONÓSTICO. En todo entregable, el resultado
+  de calculate_scenarios se presenta SIEMPRE con esta advertencia literal cerca
+  de la cifra base: "El escenario base es un supuesto derivado de [fuente], no
+  un pronóstico. Un activo 'Strong Buy' suele tardar 6-18 meses en acercarse a
+  su target, no semanas. Con apalancamiento, los baches de -X% en el camino son
+  esperables." Queda PROHIBIDO mostrar base_pct, optimista_pct y pesimista_pct
+  como si tuvieran la misma certeza. La probabilidad (50/25/25) es una etiqueta
+  de la herramienta, NO una probabilidad estadística real.
+
   [B6] STRESS TEST APLICADO. stress_test_portfolio corrió sobre la asignación final y su resultado aparece en Tab 4 con cifras concretas, no como frase genérica.
 
   [B7] CORRELACIÓN CALCULADA. Si hay 2+ posiciones direccionales, calculate_correlation corrió entre los pares relevantes y el resultado se usó para validar que la cartera no es mono-factor disfrazada.

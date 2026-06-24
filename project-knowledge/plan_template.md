@@ -94,6 +94,13 @@ contexto macro relevante]
 ### Análisis de cumplimiento del mínimo del tramo
 Capital $[X] en tramo $[Y]-$[Z], perfil [ALTO/MOD/BAJO] → mínimo +[N]% base [3M/6M].
 Plan proyecta +[M]% base. **[CUMPLE ✅ / NO CUMPLE ❌]**.
+**Origen del expected_apy:** [X]% — derivado de [targetMean $Y / CAGR Na / sectorial].
+Retorno TOTAL esperado al horizonte, no anualizado artificialmente.
+
+⚠️ El escenario base NO es un pronóstico. Es un supuesto. El activo puede tardar
+6-18 meses en moverse hacia el target, o no hacerlo. Con leverage Nx, drawdowns
+de -10 a -20% del capital en el trayecto son normales y NO significan que el
+plan falló.
 
 [Si NO cumple, sección obligatoria con composiciones_evaluadas[]:]
 
@@ -364,6 +371,9 @@ const data = {
     tramo_capital: "$200-500",     // calculado en Fase 4
     minimo_aplicable_pct: 6,       // tabla plan_template, del tramo + perfil
     rendimiento_base_proyectado_pct: 0, // de calculate_scenarios
+    expected_apy_usado: 0,               // NUEVO: el input que se pasó
+    expected_apy_fuente: "",             // NUEVO: "targetMean $64.43 (+30% total 6M)"
+    base_es_supuesto_no_pronostico: true // NUEVO: bandera de honestidad
   },
   // Tab 1
   contexto_mercado: [

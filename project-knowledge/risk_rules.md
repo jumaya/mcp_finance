@@ -347,6 +347,16 @@ SI vertical = social (copy trading):
   → Alerta si deja de operar > 2 semanas
 ```
 
+## Expectativa realista vs proyección de herramienta
+El `base_pct` de calculate_scenarios puede verse alto cuando hay leverage. La
+EXPECTATIVA QUE SE COMUNICA AL USUARIO debe ser siempre la del SUBYACENTE, no
+la apalancada:
+  - Comunicar: "si la tesis funciona, el subyacente busca +[target]% en [horizonte]".
+  - NO comunicar el número apalancado como meta ("+57%") sin aclarar que es
+    capital-sobre-margen y que el mismo leverage amplifica las pérdidas igual.
+  - Toda meta de rentabilidad va acompañada del drawdown esperado simétrico:
+    "+X% si sube, pero -X% de exposición si el SL se ejecuta".
+
 ## Orden de ejecución
 1. Ejecutar `calculate_risk_score` para cada posición
    → Guardar `risk_score_tool` y los `componentes` devueltos por la tool.
